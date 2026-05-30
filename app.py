@@ -3,9 +3,9 @@ import random
 import string
 import json
 import time
-from datetime import datetime
+import os
 
-# ── Page config ──────────────────────────────────────────────────────────────
+# ── Page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
     page_title="UNO Online",
     page_icon="🃏",
@@ -13,234 +13,115 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# ── Styling ───────────────────────────────────────────────────────────────────
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800&display=swap');
 
 :root {
-    --red: #E8354A;
-    --yellow: #F5C800;
-    --green: #2ECC71;
-    --blue: #3498DB;
-    --dark: #1a1a2e;
-    --card-bg: #16213e;
-    --surface: #0f3460;
-    --text: #eaeaea;
-    --accent: #e94560;
+    --dark: #1a1a2e; --surface: #16213e; --raised: #0f3460;
+    --red: #E8354A; --yellow: #F5C800; --green: #27AE60; --blue: #2980B9;
+    --text: #eaeaea; --muted: #888;
 }
-
-html, body, .stApp {
-    background: var(--dark) !important;
-    color: var(--text) !important;
-    font-family: 'Nunito', sans-serif !important;
-}
-
-h1, h2, h3 { font-family: 'Fredoka One', cursive !important; }
-
-/* Hide streamlit chrome */
+html, body, .stApp { background: var(--dark) !important; color: var(--text) !important; font-family: 'Nunito', sans-serif !important; }
+h1,h2,h3 { font-family: 'Fredoka One', cursive !important; }
 #MainMenu, footer, header { visibility: hidden; }
-.block-container { padding: 1rem 2rem !important; max-width: 1100px; }
+.block-container { padding: 1.2rem 2rem !important; max-width: 1100px; }
 
 /* Buttons */
 .stButton > button {
-    font-family: 'Nunito', sans-serif !important;
-    font-weight: 800 !important;
-    border-radius: 12px !important;
-    border: none !important;
-    transition: all 0.15s ease !important;
-    cursor: pointer !important;
+    font-family: 'Nunito', sans-serif !important; font-weight: 800 !important;
+    border-radius: 10px !important; border: none !important;
+    transition: transform 0.12s, box-shadow 0.12s !important;
 }
-.stButton > button:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.4) !important; }
-.stButton > button:active { transform: translateY(0px); }
-
-/* Text input */
+.stButton > button:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,0.5) !important; }
 .stTextInput input {
-    background: var(--surface) !important;
-    color: var(--text) !important;
-    border: 2px solid #333 !important;
-    border-radius: 10px !important;
-    font-family: 'Nunito', sans-serif !important;
-    font-size: 1.1rem !important;
+    background: var(--raised) !important; color: var(--text) !important;
+    border: 2px solid #333 !important; border-radius: 10px !important;
+    font-family: 'Nunito', sans-serif !important; font-size: 1.05rem !important;
 }
-.stTextInput label { color: var(--text) !important; font-family: 'Nunito', sans-serif !important; }
-
-/* Cards */
-.card {
-    display: inline-block;
-    width: 72px;
-    height: 108px;
-    border-radius: 10px;
-    border: 3px solid rgba(255,255,255,0.15);
-    font-family: 'Fredoka One', cursive;
-    font-size: 1.1rem;
-    color: white;
-    text-align: center;
-    line-height: 1;
-    cursor: pointer;
-    transition: transform 0.15s, box-shadow 0.15s;
-    position: relative;
-    margin: 4px;
-    vertical-align: bottom;
-    box-shadow: 2px 4px 12px rgba(0,0,0,0.5);
-    user-select: none;
-}
-.card:hover { transform: translateY(-12px) scale(1.08); box-shadow: 0 16px 30px rgba(0,0,0,0.6); }
-.card .top { position: absolute; top: 6px; left: 8px; font-size: 1rem; }
-.card .center { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); font-size: 1.6rem; }
-.card .bottom { position: absolute; bottom: 6px; right: 8px; font-size: 1rem; transform: rotate(180deg); }
-.card-red    { background: linear-gradient(135deg, #E8354A, #c0182c); }
-.card-yellow { background: linear-gradient(135deg, #F5C800, #d4a800); }
-.card-green  { background: linear-gradient(135deg, #2ECC71, #1aab57); }
-.card-blue   { background: linear-gradient(135deg, #3498DB, #1a7abf); }
-.card-wild   { background: linear-gradient(135deg, #1a1a1a, #444); border: 3px solid gold; }
-.card-back   { background: linear-gradient(135deg, #e94560, #0f3460); border: 3px solid gold; cursor: pointer; }
-.card-back .center { font-size: 2rem; }
-
-/* Pile top card - bigger */
-.card-pile {
-    width: 90px;
-    height: 135px;
-    font-size: 1.3rem;
-    border: 4px solid rgba(255,255,255,0.3);
-}
-.card-pile .top { font-size: 1.2rem; }
-.card-pile .center { font-size: 2rem; }
-
-.card-playable { border: 3px solid gold !important; box-shadow: 0 0 15px 3px rgba(245,200,0,0.5) !important; }
-
-/* Status / info areas */
-.game-info {
-    background: var(--surface);
-    border-radius: 14px;
-    padding: 14px 20px;
-    margin: 8px 0;
-    border: 1px solid rgba(255,255,255,0.08);
-}
-.player-tag {
-    display: inline-block;
-    padding: 4px 14px;
-    border-radius: 20px;
-    font-weight: 800;
-    font-size: 0.95rem;
-}
-.tag-red    { background: var(--red);    color: white; }
-.tag-yellow { background: var(--yellow); color: #111;  }
-.tag-green  { background: var(--green);  color: white; }
-.tag-blue   { background: var(--blue);   color: white; }
-.tag-wild   { background: #444; color: gold; border: 1px solid gold; }
+.stTextInput label { color: var(--text) !important; font-weight: 700 !important; }
 
 .big-title {
-    font-family: 'Fredoka One', cursive;
-    font-size: 4rem;
-    background: linear-gradient(135deg, #e94560, #f5c800);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    text-align: center;
-    line-height: 1;
-    margin-bottom: 0;
+    font-family: 'Fredoka One', cursive; font-size: 3.8rem;
+    background: linear-gradient(135deg,#e94560,#f5c800);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    text-align: center; line-height: 1.1; margin-bottom: 4px;
 }
-.subtitle {
-    text-align: center;
-    color: #888;
-    font-size: 1.1rem;
-    margin-top: 4px;
-    margin-bottom: 2rem;
-}
-
+.subtitle { text-align:center; color:var(--muted); font-size:1.05rem; margin-bottom:1.5rem; }
 .room-code {
-    font-family: 'Fredoka One', cursive;
-    font-size: 3.5rem;
-    letter-spacing: 0.2em;
-    color: var(--yellow);
-    text-align: center;
-    background: var(--surface);
-    border-radius: 16px;
-    padding: 16px 32px;
-    border: 2px solid rgba(245,200,0,0.3);
-    margin: 1rem 0;
+    font-family:'Fredoka One',cursive; font-size:3rem; letter-spacing:.25em;
+    color:var(--yellow); text-align:center; background:var(--raised);
+    border-radius:14px; padding:14px 28px; border:2px solid rgba(245,200,0,.25); margin:1rem 0;
 }
-
-.log-box {
-    background: rgba(0,0,0,0.3);
-    border-radius: 10px;
-    padding: 10px 14px;
-    font-size: 0.85rem;
-    color: #aaa;
-    max-height: 140px;
-    overflow-y: auto;
-    border: 1px solid rgba(255,255,255,0.06);
+.info-box {
+    background:var(--surface); border-radius:12px; padding:12px 18px;
+    border:1px solid rgba(255,255,255,.07); margin:6px 0;
 }
-
-.alert-box {
-    background: linear-gradient(135deg, #e94560, #c0182c);
-    border-radius: 12px;
-    padding: 12px 20px;
-    font-weight: 800;
-    font-size: 1.1rem;
-    text-align: center;
-    margin: 8px 0;
-    animation: pulse 1s infinite alternate;
+.turn-banner {
+    border-radius:12px; padding:12px 18px; text-align:center;
+    font-family:'Fredoka One',cursive; font-size:1.5rem; margin:8px 0;
 }
-@keyframes pulse { from { opacity: 0.85; } to { opacity: 1; } }
+.your-turn  { background:linear-gradient(135deg,#27AE60,#1a7a43); color:white; }
+.their-turn { background:var(--surface); color:var(--muted); }
+.hand-area  { background:rgba(255,255,255,.03); border-radius:14px; padding:14px; border:1px solid rgba(255,255,255,.06); min-height:120px; }
+.log-box    { background:rgba(0,0,0,.3); border-radius:8px; padding:10px 14px; font-size:.83rem; color:#aaa; max-height:130px; overflow-y:auto; }
 
-.hand-area {
-    background: rgba(255,255,255,0.03);
-    border-radius: 14px;
-    padding: 16px;
-    border: 1px solid rgba(255,255,255,0.07);
-    min-height: 140px;
+/* UNO cards */
+.card {
+    display:inline-flex; flex-direction:column; justify-content:center; align-items:center;
+    width:68px; height:104px; border-radius:10px; border:3px solid rgba(255,255,255,.15);
+    font-family:'Fredoka One',cursive; font-size:1.5rem; color:white; margin:3px;
+    vertical-align:bottom; box-shadow:2px 4px 12px rgba(0,0,0,.5); user-select:none;
+    position:relative;
 }
-
-.color-btn {
-    display: inline-block;
-    width: 60px;
-    height: 60px;
-    border-radius: 50%;
-    cursor: pointer;
-    border: 3px solid rgba(255,255,255,0.2);
-    margin: 6px;
-    transition: transform 0.15s, box-shadow 0.15s;
-}
-.color-btn:hover { transform: scale(1.2); box-shadow: 0 0 20px rgba(255,255,255,0.3); }
-
-div[data-testid="column"] { gap: 0 !important; }
-
-/* Selectbox */
-.stSelectbox select, [data-baseweb="select"] {
-    background: var(--surface) !important;
-    color: var(--text) !important;
-}
+.card-top    { position:absolute; top:5px; left:7px; font-size:.85rem; }
+.card-bottom { position:absolute; bottom:5px; right:7px; font-size:.85rem; transform:rotate(180deg); }
+.card-red    { background:linear-gradient(140deg,#E8354A,#b01f33); }
+.card-yellow { background:linear-gradient(140deg,#F5C800,#c9a200); }
+.card-green  { background:linear-gradient(140deg,#27AE60,#1a7a43); }
+.card-blue   { background:linear-gradient(140deg,#2980B9,#1a5f8a); }
+.card-wild   { background:linear-gradient(140deg,#2c2c2c,#555); border:3px solid gold; }
+.card-back   { background:linear-gradient(140deg,#e94560,#0f3460); border:3px solid gold; }
+.card-playable { border:3px solid gold !important; box-shadow:0 0 14px 4px rgba(245,200,0,.55) !important; }
+.pile-card   { width:84px; height:126px; font-size:1.8rem; }
+.pile-card .card-top { font-size:1rem; }
+.pile-card .card-bottom { font-size:1rem; }
+.uno-badge { display:inline-block; background:var(--red); color:white; font-family:'Fredoka One',cursive; padding:4px 12px; border-radius:20px; font-size:.9rem; margin-right:6px; vertical-align:middle; }
 </style>
 """, unsafe_allow_html=True)
 
-# ── Game Logic ────────────────────────────────────────────────────────────────
+# ── Constants ─────────────────────────────────────────────────────────────────
+COLORS   = ["red", "yellow", "green", "blue"]
+EMOJI    = {"red":"🔴","yellow":"🟡","green":"🟢","blue":"🔵","wild":"🌈"}
+NUMBERS  = [str(i) for i in range(10)]
+SPECIALS = ["Skip","Reverse","Draw2"]
 
-COLORS = ["red", "yellow", "green", "blue"]
-COLOR_EMOJI = {"red": "🔴", "yellow": "🟡", "green": "🟢", "blue": "🔵", "wild": "🌈"}
-NUMBERS = [str(i) for i in range(0, 10)]
-SPECIALS = ["Skip", "Reverse", "Draw2"]
-WILDS = ["Wild", "Wild4"]
+# ── Card helpers ──────────────────────────────────────────────────────────────
+def card_symbol(card):
+    v = card["value"]
+    return {"Skip":"⊘","Reverse":"⇄","Draw2":"+2","Wild":"🌈","Wild4":"🌈+4"}.get(v, v)
 
-def card_label(card):
-    c, v = card["color"], card["value"]
-    if v == "Wild":    return "🌈"
-    if v == "Wild4":   return "🌈+4"
-    if v == "Skip":    return "⊘"
-    if v == "Reverse": return "⇄"
-    if v == "Draw2":   return "+2"
-    return v
+def card_html(card, playable=False, pile=False, back=False):
+    pile_cls = "pile-card" if pile else ""
+    if back:
+        return f'<div class="card card-back {pile_cls}"><span>🃏</span></div>'
+    color_cls = f"card-{card['color']}"
+    play_cls  = "card-playable" if playable else ""
+    sym       = card_symbol(card)
+    return (f'<div class="card {color_cls} {pile_cls} {play_cls}">'
+            f'<span class="card-top">{sym}</span>'
+            f'<span>{sym}</span>'
+            f'<span class="card-bottom">{sym}</span>'
+            f'</div>')
 
-def card_display_value(card):
-    return card_label(card)
-
+# ── Deck / Game init ──────────────────────────────────────────────────────────
 def make_deck():
     deck = []
     for color in COLORS:
         deck.append({"color": color, "value": "0"})
         for val in NUMBERS[1:] + SPECIALS:
-            deck.append({"color": color, "value": val})
-            deck.append({"color": color, "value": val})
+            for _ in range(2):
+                deck.append({"color": color, "value": val})
     for _ in range(4):
         deck.append({"color": "wild", "value": "Wild"})
         deck.append({"color": "wild", "value": "Wild4"})
@@ -248,14 +129,30 @@ def make_deck():
     return deck
 
 def card_playable(card, top, chosen_color):
-    active_color = chosen_color if chosen_color else top["color"]
+    active = chosen_color if chosen_color else top["color"]
     if card["color"] == "wild":
         return True
-    if card["color"] == active_color:
+    if card["color"] == active:
         return True
     if card["value"] == top["value"]:
         return True
     return False
+
+def replenish_deck(state):
+    """Shuffle discard pile (minus top card) back into deck"""
+    if len(state["discard"]) <= 1:
+        return
+    top = state["discard"][-1]
+    state["deck"] = state["discard"][:-1]
+    random.shuffle(state["deck"])
+    state["discard"] = [top]
+
+def draw_n(state, player, n):
+    for _ in range(n):
+        if not state["deck"]:
+            replenish_deck(state)
+        if state["deck"]:
+            state["hands"][player].append(state["deck"].pop())
 
 def init_game():
     deck = make_deck()
@@ -263,110 +160,29 @@ def init_game():
     for _ in range(7):
         hand1.append(deck.pop())
         hand2.append(deck.pop())
-    # Ensure first discard is a number card
+    # First discard must be a plain number card
     while True:
         top = deck.pop()
         if top["color"] != "wild" and top["value"] in NUMBERS:
             break
         deck.insert(0, top)
     return {
-        "deck": deck,
-        "discard": [top],
-        "hands": {"p1": hand1, "p2": hand2},
-        "turn": "p1",
-        "chosen_color": None,
-        "pending_wild": False,
-        "winner": None,
-        "log": [f"Game started! First card: {top['color']} {top['value']}"],
-        "draw_stack": 0,
-        "must_draw": False,
-        "last_updated": time.time(),
-        "uno_called": {"p1": False, "p2": False},
+        "deck":          deck,
+        "discard":       [top],
+        "hands":         {"p1": hand1, "p2": hand2},
+        "turn":          "p1",
+        "chosen_color":  None,
+        "pending_wild":  False,
+        "winner":        None,
+        "log":           [f"Game started! First card: {top['color']} {top['value']}"],
+        "last_updated":  time.time(),
     }
 
-def add_log(state, msg):
-    state["log"].append(msg)
-    if len(state["log"]) > 30:
-        state["log"] = state["log"][-30:]
-
-def apply_card_effect(state, card, player):
-    opponent = "p2" if player == "p1" else "p1"
-    val = card["value"]
-    if val == "Skip":
-        add_log(state, f"{'Player 1' if opponent=='p1' else 'Player 2'} is skipped!")
-    elif val == "Reverse":
-        add_log(state, "Direction reversed! (in 2-player, acts as Skip)")
-    elif val == "Draw2":
-        for _ in range(2):
-            if state["deck"]:
-                state["hands"][opponent].append(state["deck"].pop())
-            else:
-                state["deck"] = state["discard"][:-1]
-                random.shuffle(state["deck"])
-                state["hands"][opponent].append(state["deck"].pop())
-        add_log(state, f"{'Player 1' if opponent=='p1' else 'Player 2'} draws 2 cards!")
-    elif val == "Wild4":
-        for _ in range(4):
-            if state["deck"]:
-                state["hands"][opponent].append(state["deck"].pop())
-            else:
-                state["deck"] = state["discard"][:-1]
-                random.shuffle(state["deck"])
-                state["hands"][opponent].append(state["deck"].pop())
-        add_log(state, f"{'Player 1' if opponent=='p1' else 'Player 2'} draws 4 cards!")
-
-def play_card(state, player, card_idx):
-    hand = state["hands"][player]
-    card = hand[card_idx]
-    top = state["discard"][-1]
-    chosen = state["chosen_color"]
-    if not card_playable(card, top, chosen):
-        return False, "Can't play that card!"
-    hand.pop(card_idx)
-    state["discard"].append(card)
-    state["chosen_color"] = None
-    state["uno_called"][player] = False
-
-    add_log(state, f"{'P1' if player=='p1' else 'P2'} played {card['color']} {card['value']}")
-
-    if len(hand) == 0:
-        state["winner"] = player
-        add_log(state, f"🎉 {'Player 1' if player=='p1' else 'Player 2'} wins!")
-        return True, "win"
-
-    if card["color"] == "wild":
-        state["pending_wild"] = True
-        state["turn"] = player  # keep turn to pick color
-        return True, "pick_color"
-
-    apply_card_effect(state, card, player)
-
-    # In 2-player: Skip and Reverse = skip opponent
-    if card["value"] in ("Skip", "Reverse"):
-        state["turn"] = player  # play again
-    else:
-        state["turn"] = "p2" if player == "p1" else "p1"
-
-    return True, "ok"
-
-def draw_card(state, player):
-    if not state["deck"]:
-        state["deck"] = state["discard"][:-1]
-        random.shuffle(state["deck"])
-    card = state["deck"].pop()
-    state["hands"][player].append(card)
-    add_log(state, f"{'P1' if player=='p1' else 'P2'} drew a card")
-    state["turn"] = "p2" if player == "p1" else "p1"
-    return card
-
-# ── Persistence (file-based for Streamlit Cloud) ──────────────────────────────
-import os, hashlib
-
+# ── Persistence ───────────────────────────────────────────────────────────────
 ROOMS_DIR = "/tmp/uno_rooms"
 os.makedirs(ROOMS_DIR, exist_ok=True)
 
-def room_path(code):
-    return os.path.join(ROOMS_DIR, f"{code}.json")
+def room_path(code): return os.path.join(ROOMS_DIR, f"{code}.json")
 
 def save_room(code, data):
     with open(room_path(code), "w") as f:
@@ -382,340 +198,376 @@ def load_room(code):
     except:
         return None
 
-def gen_room_code():
-    return ''.join(random.choices(string.ascii_uppercase, k=4))
+def gen_code():
+    code = ''.join(random.choices(string.ascii_uppercase, k=4))
+    while load_room(code):
+        code = ''.join(random.choices(string.ascii_uppercase, k=4))
+    return code
 
-# ── Card HTML ─────────────────────────────────────────────────────────────────
+# ── Game actions ──────────────────────────────────────────────────────────────
+def do_play_card(state, pid, card_idx):
+    """Play card at index. Returns (success, message)."""
+    hand = state["hands"][pid]
+    if card_idx < 0 or card_idx >= len(hand):
+        return False, "Invalid card index"
+    card = hand[card_idx]
+    top  = state["discard"][-1]
+    if not card_playable(card, top, state["chosen_color"]):
+        return False, "That card can't be played right now"
 
-def card_html(card, playable=False, pile=False, back=False):
-    if back:
-        size = "card-pile" if pile else ""
-        return f'<div class="card card-back {size}"><span class="center">🃏</span></div>'
-    color_cls = f"card-{card['color']}"
-    pile_cls = "card-pile" if pile else ""
-    play_cls = "card-playable" if playable else ""
-    lbl = card_label(card)
-    return f'''<div class="card {color_cls} {pile_cls} {play_cls}">
-        <span class="top">{lbl}</span>
-        <span class="center">{lbl}</span>
-        <span class="bottom">{lbl}</span>
-    </div>'''
+    # Remove from hand and place on discard
+    hand.pop(card_idx)
+    state["discard"].append(card)
+    state["chosen_color"] = None
 
-# ── Main App ──────────────────────────────────────────────────────────────────
+    opp = "p2" if pid == "p1" else "p1"
+    pname = "P1" if pid == "p1" else "P2"
+    state["log"].append(f"{pname} played {card['color']} {card['value']}")
+    if len(state["log"]) > 40: state["log"] = state["log"][-40:]
 
-def render_lobby():
+    # Check win
+    if len(hand) == 0:
+        state["winner"] = pid
+        state["log"].append(f"🎉 {'Player 1' if pid=='p1' else 'Player 2'} wins!")
+        return True, "win"
+
+    # Wild cards: stay on this player's turn to pick color
+    if card["color"] == "wild":
+        state["pending_wild"] = True
+        state["turn"] = pid
+        return True, "pick_color"
+
+    # Apply special effects
+    val = card["value"]
+    if val == "Draw2":
+        draw_n(state, opp, 2)
+        state["log"].append(f"{'P1' if opp=='p1' else 'P2'} draws 2!")
+        state["turn"] = opp  # skip: it's now opp's turn but they skip (we switch back)
+        # In 2-player Draw2 = opponent draws AND loses turn
+        state["turn"] = pid  # play again? No — standard UNO: Draw2 skips opponent
+        # Actually standard: opponent draws 2 AND is skipped
+        state["turn"] = pid  # player gets another turn? Let's do standard: opp is skipped
+        state["turn"] = "p2" if pid == "p1" else "p1"  # switch turn to opp
+        # Then opp is skipped: switch back
+        state["turn"] = pid
+    elif val == "Skip":
+        state["log"].append(f"{'P1' if opp=='p1' else 'P2'} is skipped!")
+        state["turn"] = pid  # play again (skip opponent)
+    elif val == "Reverse":
+        state["log"].append("Reversed! (acts as Skip in 2-player)")
+        state["turn"] = pid  # play again
+    else:
+        state["turn"] = opp  # normal: switch turns
+
+    return True, "ok"
+
+def do_choose_color(state, pid, color):
+    state["chosen_color"] = color
+    state["pending_wild"] = False
+    opp = "p2" if pid == "p1" else "p1"
+    # Apply Wild4 draw effect
+    last = state["discard"][-1]
+    if last["value"] == "Wild4":
+        draw_n(state, opp, 4)
+        state["log"].append(f"{'P1' if opp=='p1' else 'P2'} draws 4! Color: {color}")
+        state["turn"] = pid  # opponent skipped
+    else:
+        state["log"].append(f"Color chosen: {color}")
+        state["turn"] = opp
+    if len(state["log"]) > 40: state["log"] = state["log"][-40:]
+
+def do_draw_card(state, pid):
+    draw_n(state, pid, 1)
+    opp = "p2" if pid == "p1" else "p1"
+    state["log"].append(f"{'P1' if pid=='p1' else 'P2'} drew a card")
+    state["turn"] = opp  # drawing ends your turn
+    if len(state["log"]) > 40: state["log"] = state["log"][-40:]
+
+# ── Session state helpers ─────────────────────────────────────────────────────
+def ss_get(key, default=None):
+    return st.session_state.get(key, default)
+
+# ── Screens ───────────────────────────────────────────────────────────────────
+def screen_lobby():
     st.markdown('<div class="big-title">🃏 UNO</div>', unsafe_allow_html=True)
-    st.markdown('<div class="subtitle">2-Player Online • No account needed</div>', unsafe_allow_html=True)
+    st.markdown('<div class="subtitle">2-Player Online — No account needed</div>', unsafe_allow_html=True)
 
-    col1, col2 = st.columns(2, gap="large")
+    left, right = st.columns(2, gap="large")
 
-    with col1:
-        st.markdown("### 🎮 Create a Room")
-        st.markdown("Start a new game and share the code with your friend.")
-        name1 = st.text_input("Your name", key="create_name", placeholder="Player 1")
-        if st.button("✨ Create Room", use_container_width=True):
-            if not name1.strip():
-                st.error("Enter your name first!")
+    with left:
+        st.markdown("### ✨ Create a Room")
+        name = st.text_input("Your name", key="c_name", placeholder="e.g. Alice")
+        if st.button("Create Room", use_container_width=True, type="primary"):
+            if not name.strip():
+                st.error("Please enter your name")
             else:
-                code = gen_room_code()
-                while load_room(code):
-                    code = gen_room_code()
-                room = {
-                    "code": code,
-                    "players": {"p1": name1.strip(), "p2": None},
-                    "state": None,
-                    "phase": "waiting",
-                    "created": time.time(),
-                }
+                code = gen_code()
+                room = {"code": code, "players": {"p1": name.strip(), "p2": None}, "state": None, "phase": "waiting"}
                 save_room(code, room)
-                st.session_state.room_code = code
-                st.session_state.player_id = "p1"
-                st.session_state.player_name = name1.strip()
+                st.session_state.room_code   = code
+                st.session_state.player_id   = "p1"
+                st.session_state.player_name = name.strip()
                 st.rerun()
 
-    with col2:
+    with right:
         st.markdown("### 🔗 Join a Room")
-        st.markdown("Enter the 4-letter code your friend shared.")
-        name2 = st.text_input("Your name", key="join_name", placeholder="Player 2")
-        join_code = st.text_input("Room code", key="join_code_input", placeholder="ABCD", max_chars=4)
-        if st.button("🚀 Join Room", use_container_width=True):
-            code = join_code.strip().upper()
+        name2 = st.text_input("Your name", key="j_name", placeholder="e.g. Bob")
+        code_in = st.text_input("4-letter room code", key="j_code", placeholder="ABCD", max_chars=4)
+        if st.button("Join Room", use_container_width=True):
+            code_in = code_in.strip().upper()
             if not name2.strip():
-                st.error("Enter your name first!")
-            elif len(code) != 4:
-                st.error("Room code must be 4 letters.")
+                st.error("Please enter your name")
+            elif len(code_in) != 4:
+                st.error("Enter a valid 4-letter code")
             else:
-                room = load_room(code)
+                room = load_room(code_in)
                 if not room:
-                    st.error("Room not found. Check the code!")
+                    st.error("Room not found")
                 elif room["players"]["p2"]:
-                    st.error("Room is full!")
+                    st.error("Room is already full")
                 else:
                     room["players"]["p2"] = name2.strip()
-                    room["phase"] = "ready"
-                    save_room(code, room)
-                    st.session_state.room_code = code
-                    st.session_state.player_id = "p2"
+                    room["phase"] = "starting"
+                    save_room(code_in, room)
+                    st.session_state.room_code   = code_in
+                    st.session_state.player_id   = "p2"
                     st.session_state.player_name = name2.strip()
                     st.rerun()
 
 
-def render_waiting():
-    code = st.session_state.room_code
+def screen_waiting():
+    """P1 waiting for P2"""
+    code = ss_get("room_code")
     room = load_room(code)
-    st.markdown('<div class="big-title">🃏 UNO</div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="subtitle">Waiting for Player 2 to join...</div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="room-code">{code}</div>', unsafe_allow_html=True)
-    st.markdown('<p style="text-align:center;color:#888;">Share this code with your friend</p>', unsafe_allow_html=True)
-
-    if room and room["phase"] == "ready" and room["players"]["p2"]:
-        st.success(f"✅ {room['players']['p2']} joined! Starting game...")
-        # P1 initializes game state
-        game_state = init_game()
-        room["state"] = game_state
-        room["phase"] = "playing"
-        save_room(code, room)
-        st.rerun()
-    else:
-        time.sleep(2)
-        st.rerun()
-
-
-def render_ready():
-    """P2 waits for P1 to start"""
-    code = st.session_state.room_code
-    room = load_room(code)
-    pid = st.session_state.player_id
-
-    if not room:
-        st.error("Room not found!")
-        return
 
     st.markdown('<div class="big-title">🃏 UNO</div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="subtitle">Both players connected! Starting soon...</div>', unsafe_allow_html=True)
+    st.markdown('<div class="subtitle">Share this code with your friend</div>', unsafe_allow_html=True)
     st.markdown(f'<div class="room-code">{code}</div>', unsafe_allow_html=True)
+    st.markdown('<p style="text-align:center;color:#888">Waiting for Player 2 to join…</p>', unsafe_allow_html=True)
 
-    p1 = room["players"]["p1"] or "Player 1"
-    p2 = room["players"]["p2"] or "Player 2"
-    st.markdown(f'<p style="text-align:center">🎮 {p1} vs {p2}</p>', unsafe_allow_html=True)
-
-    if room["phase"] == "playing":
-        st.rerun()
-    else:
-        time.sleep(2)
-        st.rerun()
-
-
-def render_game():
-    code = st.session_state.room_code
-    pid = st.session_state.player_id
-    pname = st.session_state.player_name
-    opp = "p2" if pid == "p1" else "p1"
-
-    room = load_room(code)
-    if not room or not room.get("state"):
-        st.info("Loading game...")
-        time.sleep(1)
-        st.rerun()
-        return
-
-    state = room["state"]
-    p1name = room["players"]["p1"] or "Player 1"
-    p2name = room["players"]["p2"] or "Player 2"
-    my_name = p1name if pid == "p1" else p2name
-    opp_name = p2name if pid == "p1" else p1name
-
-    my_hand = state["hands"][pid]
-    opp_hand = state["hands"][opp]
-    top_card = state["discard"][-1]
-    chosen_color = state.get("chosen_color")
-    is_my_turn = state["turn"] == pid
-    winner = state.get("winner")
-    pending_wild = state.get("pending_wild", False)
-
-    # ── Winner screen ──
-    if winner:
-        if winner == pid:
-            st.markdown('<div class="alert-box">🎉 YOU WIN! 🎉</div>', unsafe_allow_html=True)
-        else:
-            st.markdown(f'<div class="alert-box" style="background:linear-gradient(135deg,#333,#555)">😔 {opp_name} wins. Better luck next time!</div>', unsafe_allow_html=True)
-        if st.button("🔄 Play Again"):
-            game_state = init_game()
-            room["state"] = game_state
+    if room and room.get("phase") in ("starting", "playing"):
+        if room["phase"] == "starting":
+            # P1 kicks off the game
+            room["state"] = init_game()
             room["phase"] = "playing"
             save_room(code, room)
-            st.rerun()
+        st.rerun()
+    else:
+        time.sleep(2)
+        st.rerun()
+
+
+def screen_joining():
+    """P2 waiting for P1 to init game"""
+    code = ss_get("room_code")
+    room = load_room(code)
+
+    st.markdown('<div class="big-title">🃏 UNO</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="subtitle">Joined room <b>{code}</b> — starting soon…</div>', unsafe_allow_html=True)
+
+    if room and room.get("phase") == "playing":
+        st.rerun()
+    else:
+        time.sleep(2)
+        st.rerun()
+
+
+def screen_game():
+    code  = ss_get("room_code")
+    pid   = ss_get("player_id")
+    opp   = "p2" if pid == "p1" else "p1"
+
+    room  = load_room(code)
+    if not room or not room.get("state"):
+        st.info("Loading…"); time.sleep(1); st.rerun(); return
+
+    state    = room["state"]
+    my_hand  = state["hands"][pid]
+    opp_hand = state["hands"][opp]
+    top      = state["discard"][-1]
+    chosen   = state.get("chosen_color")
+    is_mine  = state["turn"] == pid
+    pending  = state.get("pending_wild", False)
+    winner   = state.get("winner")
+
+    p1n = room["players"]["p1"] or "P1"
+    p2n = room["players"]["p2"] or "P2"
+    my_name  = p1n if pid == "p1" else p2n
+    opp_name = p2n if pid == "p1" else p1n
+
+    # ── Winner ────────────────────────────────────────────────────────────────
+    if winner:
+        if winner == pid:
+            st.markdown('<div class="turn-banner your-turn">🎉 YOU WIN! 🎉</div>', unsafe_allow_html=True)
+        else:
+            st.markdown(f'<div class="turn-banner their-turn">😔 {opp_name} wins this round</div>', unsafe_allow_html=True)
+        st.markdown("")
+        col1, col2 = st.columns(2)
+        with col1:
+            if st.button("🔄 Play Again", use_container_width=True, type="primary"):
+                room["state"] = init_game()
+                save_room(code, room)
+                st.rerun()
+        with col2:
+            if st.button("🏠 Leave", use_container_width=True):
+                st.session_state.room_code  = None
+                st.session_state.player_id  = None
+                st.rerun()
         return
 
-    # ── Header ──
-    hcol1, hcol2, hcol3 = st.columns([2, 3, 2])
-    with hcol1:
-        turn_label = "YOUR TURN" if is_my_turn else f"{opp_name}'s TURN"
-        color = "#2ECC71" if is_my_turn else "#e94560"
-        st.markdown(f'<div class="game-info"><b style="color:{color}">{turn_label}</b><br><small>Room: <b>{code}</b></small></div>', unsafe_allow_html=True)
-    with hcol2:
-        active_color = chosen_color if chosen_color else top_card["color"]
-        color_display = COLOR_EMOJI.get(active_color, "")
-        st.markdown(f'<div class="game-info" style="text-align:center">Active color: <b>{color_display} {active_color.upper()}</b><br><small>🃏 Deck: {len(state["deck"])} cards</small></div>', unsafe_allow_html=True)
-    with hcol3:
-        st.markdown(f'<div class="game-info" style="text-align:right">👤 You: <b>{len(my_hand)}</b> cards<br>👤 {opp_name}: <b>{len(opp_hand)}</b> cards</div>', unsafe_allow_html=True)
+    # ── Turn banner ───────────────────────────────────────────────────────────
+    if is_mine:
+        label = "🟢 YOUR TURN"
+        if pending:
+            label = "🌈 Choose a color"
+        st.markdown(f'<div class="turn-banner your-turn">{label}</div>', unsafe_allow_html=True)
+    else:
+        st.markdown(f'<div class="turn-banner their-turn">⏳ {opp_name}\'s turn…</div>', unsafe_allow_html=True)
 
-    st.markdown("---")
-
-    # ── Opponent hand (face down) ──
-    st.markdown(f"### 🙈 {opp_name}'s Hand ({len(opp_hand)} cards)")
-    opp_cards_html = "".join([card_html(None, back=True) for _ in opp_hand[:15]])
-    if len(opp_hand) > 15:
-        opp_cards_html += f'<span style="color:#aaa;font-size:1.1rem;vertical-align:middle"> +{len(opp_hand)-15} more</span>'
-    if len(opp_hand) == 1:
-        opp_cards_html = f'<div class="alert-box" style="display:inline-block;margin-right:10px">UNO!</div>' + opp_cards_html
-    st.markdown(f'<div class="hand-area">{opp_cards_html}</div>', unsafe_allow_html=True)
+    # ── Status row ────────────────────────────────────────────────────────────
+    sc1, sc2, sc3 = st.columns(3)
+    active_color = chosen if chosen else top["color"]
+    with sc1:
+        st.markdown(f'<div class="info-box">🃏 Deck: <b>{len(state["deck"])}</b> cards<br>Room: <b>{code}</b></div>', unsafe_allow_html=True)
+    with sc2:
+        st.markdown(f'<div class="info-box" style="text-align:center">Active color<br><b style="font-size:1.4rem">{EMOJI.get(active_color,"")} {active_color.upper()}</b></div>', unsafe_allow_html=True)
+    with sc3:
+        st.markdown(f'<div class="info-box" style="text-align:right">You: <b>{len(my_hand)}</b> · {opp_name}: <b>{len(opp_hand)}</b></div>', unsafe_allow_html=True)
 
     st.markdown("")
 
-    # ── Center: pile + draw ──
-    pcol1, pcol2, pcol3 = st.columns([1, 2, 1])
-    with pcol2:
-        st.markdown('<div style="text-align:center">', unsafe_allow_html=True)
-        st.markdown(f'<div style="display:inline-block;margin:0 16px">{card_html(top_card, pile=True)}</div>', unsafe_allow_html=True)
-        st.markdown('</div>', unsafe_allow_html=True)
-        if is_my_turn and not pending_wild:
-            if st.button("🃏 Draw Card", use_container_width=True, key="draw_btn"):
-                draw_card(state, pid)
-                state["last_updated"] = time.time()
-                room["state"] = state
-                save_room(code, room)
-                st.rerun()
+    # ── Opponent hand (face down) ─────────────────────────────────────────────
+    uno_badge = '<span class="uno-badge">UNO!</span>' if len(opp_hand) == 1 else ""
+    opp_html  = "".join(card_html(None, back=True) for _ in opp_hand[:14])
+    if len(opp_hand) > 14:
+        opp_html += f'<span style="color:#aaa;vertical-align:middle"> +{len(opp_hand)-14}</span>'
+    st.markdown(f"**{opp_name}'s hand** ({len(opp_hand)} cards) {uno_badge}")
+    st.markdown(f'<div class="hand-area">{opp_html}</div>', unsafe_allow_html=True)
 
-    # ── Wild color picker ──
-    if pending_wild and is_my_turn:
-        st.markdown("### 🌈 Choose a Color")
-        wc1, wc2, wc3, wc4 = st.columns(4)
-        color_map = {"🔴 Red": "red", "🟡 Yellow": "yellow", "🟢 Green": "green", "🔵 Blue": "blue"}
-        for col_widget, (label, cval) in zip([wc1, wc2, wc3, wc4], color_map.items()):
-            with col_widget:
-                if st.button(label, use_container_width=True, key=f"color_{cval}"):
-                    state["chosen_color"] = cval
-                    state["pending_wild"] = False
-                    # Apply draw effect if Wild4
-                    last_played = state["discard"][-1]
-                    apply_card_effect(state, last_played, pid)
-                    if last_played["value"] in ("Skip", "Reverse"):
-                        state["turn"] = pid
-                    else:
-                        state["turn"] = opp
+    st.markdown("")
+
+    # ── Discard pile ─────────────────────────────────────────────────────────
+    pile_col, _ = st.columns([1, 4])
+    with pile_col:
+        st.markdown(f'<div style="text-align:center">{card_html(top, pile=True)}<br><small style="color:#888">Discard</small></div>', unsafe_allow_html=True)
+
+    # ── Wild color picker ─────────────────────────────────────────────────────
+    if pending and is_mine:
+        st.markdown("### 🌈 Pick a color")
+        cc1, cc2, cc3, cc4 = st.columns(4)
+        for col_w, (emoji, cname) in zip(
+            [cc1, cc2, cc3, cc4],
+            [("🔴","red"),("🟡","yellow"),("🟢","green"),("🔵","blue")]
+        ):
+            with col_w:
+                if st.button(f"{emoji} {cname.title()}", use_container_width=True, key=f"clr_{cname}"):
+                    do_choose_color(state, pid, cname)
                     state["last_updated"] = time.time()
                     room["state"] = state
                     save_room(code, room)
                     st.rerun()
-        return  # Don't show hand until color picked
+        # Don't show hand while picking color
+        return
 
     st.markdown("")
 
-    # ── My hand ──
-    st.markdown(f"### 🤚 Your Hand — {my_name}")
+    # ── My hand ───────────────────────────────────────────────────────────────
+    playable = [i for i, c in enumerate(my_hand) if is_mine and card_playable(c, top, chosen)]
 
-    if not is_my_turn:
-        st.markdown('<p style="color:#888;font-size:0.9rem">⏳ Waiting for your turn...</p>', unsafe_allow_html=True)
+    my_html = "".join(card_html(c, playable=(i in playable)) for i, c in enumerate(my_hand))
+    my_uno  = '<span class="uno-badge">UNO!</span> ' if len(my_hand) == 1 else ""
+    st.markdown(f"**Your hand** ({len(my_hand)} cards) {my_uno}")
+    st.markdown(f'<div class="hand-area">{my_html}</div>', unsafe_allow_html=True)
 
-    playable_indices = []
-    if is_my_turn:
-        for i, c in enumerate(my_hand):
-            if card_playable(c, top_card, chosen_color):
-                playable_indices.append(i)
+    st.markdown("")
 
-    hand_html = ""
-    for i, c in enumerate(my_hand):
-        hand_html += card_html(c, playable=(i in playable_indices))
+    # ── Action area (only shown on your turn) ─────────────────────────────────
+    if is_mine:
+        if playable:
+            st.markdown("**▶ Click a card to play it:**")
+            # Show buttons for every playable card
+            # Use rows of up to 6
+            cols_per_row = 6
+            rows = [playable[r:r+cols_per_row] for r in range(0, len(playable), cols_per_row)]
+            for row in rows:
+                btns = st.columns(len(row))
+                for btn_col, idx in zip(btns, row):
+                    c = my_hand[idx]
+                    lbl = f"{EMOJI.get(c['color'],'')} {c['value']}"
+                    with btn_col:
+                        # Use a stable key: position in hand + card identity
+                        btn_key = f"play__{pid}__{idx}__{c['color']}__{c['value']}"
+                        if st.button(lbl, key=btn_key, use_container_width=True):
+                            ok, msg = do_play_card(state, pid, idx)
+                            if ok:
+                                state["last_updated"] = time.time()
+                                room["state"] = state
+                                save_room(code, room)
+                                st.rerun()
+                            else:
+                                st.error(msg)
+        else:
+            st.markdown("**No playable cards — draw one:**")
 
-    st.markdown(f'<div class="hand-area">{hand_html}</div>', unsafe_allow_html=True)
-
-    # Card selection buttons
-    if is_my_turn and playable_indices:
-        st.markdown("**Play a card:**")
-        cols_per_row = 8
-        rows = [playable_indices[i:i+cols_per_row] for i in range(0, len(playable_indices), cols_per_row)]
-        for row in rows:
-            btn_cols = st.columns(len(row))
-            for col_w, idx in zip(btn_cols, row):
-                c = my_hand[idx]
-                label = f"{COLOR_EMOJI.get(c['color'], '')} {c['value']}"
-                with col_w:
-                    if st.button(label, key=f"play_{idx}_{id(c)}", use_container_width=True):
-                        ok, msg = play_card(state, pid, idx)
-                        if ok:
-                            state["last_updated"] = time.time()
-                            room["state"] = state
-                            save_room(code, room)
-                            st.rerun()
-                        else:
-                            st.error(msg)
-
-    # ── UNO call button ──
-    if is_my_turn and len(my_hand) == 2:
-        if st.button("🚨 UNO!", use_container_width=False, key="uno_btn"):
-            state["uno_called"][pid] = True
-            add_log(state, f"{'P1' if pid=='p1' else 'P2'} called UNO!")
+        draw_key = f"draw__{pid}__{len(state['deck'])}"
+        if st.button("🃏 Draw a Card", key=draw_key, use_container_width=False):
+            do_draw_card(state, pid)
+            state["last_updated"] = time.time()
             room["state"] = state
             save_room(code, room)
             st.rerun()
+    else:
+        st.markdown('<p style="color:#888;font-size:.9rem">⏳ Waiting for your turn…</p>', unsafe_allow_html=True)
 
-    # ── Game log ──
+    # ── Log ───────────────────────────────────────────────────────────────────
     st.markdown("")
-    with st.expander("📜 Game Log", expanded=False):
-        log_html = "<br>".join(reversed(state["log"][-15:]))
-        st.markdown(f'<div class="log-box">{log_html}</div>', unsafe_allow_html=True)
+    with st.expander("📜 Game log", expanded=False):
+        st.markdown(f'<div class="log-box">{"<br>".join(reversed(state["log"][-15:]))}</div>', unsafe_allow_html=True)
 
-    # ── Auto-refresh when not my turn ──
-    if not is_my_turn:
+    # ── Poll when waiting ─────────────────────────────────────────────────────
+    if not is_mine:
         time.sleep(2)
         st.rerun()
 
 
 # ── Router ────────────────────────────────────────────────────────────────────
-
 def main():
-    if "room_code" not in st.session_state:
-        st.session_state.room_code = None
-    if "player_id" not in st.session_state:
-        st.session_state.player_id = None
-    if "player_name" not in st.session_state:
-        st.session_state.player_name = None
+    for key in ("room_code","player_id","player_name"):
+        if key not in st.session_state:
+            st.session_state[key] = None
 
-    code = st.session_state.room_code
-    pid = st.session_state.player_id
+    code = ss_get("room_code")
+    pid  = ss_get("player_id")
 
     if not code or not pid:
-        render_lobby()
+        screen_lobby()
+        with st.sidebar:
+            st.markdown("### How to play")
+            st.markdown("1. **Create** a room and share the code\n2. Friend **joins** with the code\n3. Match colors or numbers\n4. First to empty hand wins!")
         return
 
     room = load_room(code)
     if not room:
-        st.error("Room expired or not found.")
-        if st.button("🏠 Back to Lobby"):
+        st.error("Room not found or expired.")
+        if st.button("Back to Lobby"):
             st.session_state.room_code = None
             st.session_state.player_id = None
             st.rerun()
         return
 
-    phase = room["phase"]
+    phase = room.get("phase")
 
-    if phase == "waiting" and pid == "p1":
-        render_waiting()
-    elif phase in ("waiting", "ready") and pid == "p2":
-        render_ready()
-    elif phase == "playing":
-        render_game()
-    else:
-        render_waiting()
+    if phase == "waiting"  and pid == "p1": screen_waiting()
+    elif phase in ("waiting","starting") and pid == "p2": screen_joining()
+    elif phase == "playing": screen_game()
+    else: screen_waiting()
 
-    # Leave room button
     with st.sidebar:
         st.markdown(f"**Room:** `{code}`")
-        st.markdown(f"**You:** {st.session_state.player_name} ({pid.upper()})")
-        if st.button("🚪 Leave Room"):
-            st.session_state.room_code = None
-            st.session_state.player_id = None
+        st.markdown(f"**You:** {ss_get('player_name')} ({pid.upper()})")
+        if st.button("🚪 Leave"):
+            st.session_state.room_code  = None
+            st.session_state.player_id  = None
             st.rerun()
 
 main()
